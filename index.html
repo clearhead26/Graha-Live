@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graha Live</title>
+<meta name="description" content="Graha Live: a live sidereal (Lahiri) sky with North Indian chart, panchang, day timings, transits and synastry, calculated in your browser.">
+<meta name="theme-color" content="#0d0e25">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d0e25'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23e0bc78'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23e0bc78' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+html, body { margin: 0; padding: 0; background: #0d0e25; }
+body {
+  --font-anthropic-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  min-height: 100vh;
+}
+#dash-root { --dash-gutter: 0; }
+.gl {
+  --gl-night: #0d0e25; --gl-night-2: #17163a; --gl-panel: rgba(36, 34, 78, .46);
+  --gl-line: rgba(222, 186, 118, .24); --gl-brass: #e0bc78; --gl-ink: #f3eee2; --gl-mute: #a9a8c6;
+  --gl-sindoor: #f0694a; --gl-tulsi: #6fcf9b; --gl-haldi: #f2c14e;
+  --gl-display: var(--font-anthropic-serif), "Iowan Old Style", Georgia, serif;
+  --gl-text: var(--font-anthropic-sans), system-ui, sans-serif;
+  --gl-deva: "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Serif Devanagari", "Noto Sans Devanagari", serif;
+  color-scheme: dark; color: var(--gl-ink); font-family: var(--gl-text);
+  background:
+    radial-gradient(90rem 50rem at 80% -10%, rgba(89, 66, 150, .38), transparent 62%),
+    radial-gradient(60rem 40rem at 0% 30%, rgba(160, 76, 74, .14), transparent 60%),
+    linear-gradient(180deg, var(--gl-night-2), var(--gl-night) 40rem);
+  background-color: var(--gl-night);
+  min-height: 100vh; box-sizing: border-box;
+  padding-block: clamp(20px, 3vw, 40px);
+  padding-left: max(16px, min(4vw, 48px), env(safe-area-inset-left, 0px));
+  padding-right: max(16px, min(4vw, 48px), env(safe-area-inset-right, 0px));
+  display: grid; gap: clamp(16px, 2vw, 24px); align-content: start;
+}
+.gl > * { min-width: 0; }
+.gl-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; }
+.gl-head > div { min-width: 0; flex: 1 1 22rem; }
+.gl-title { margin: 0; font: 400 clamp(2rem, 4.4vw, 3.2rem)/1.05 var(--gl-display); letter-spacing: -.01em; color: var(--gl-ink); text-wrap: balance; }
+.gl-title span { font-family: var(--gl-deva); color: var(--gl-brass); font-size: .72em; margin-left: .35em; }
+.gl-lede { margin: 10px 0 0; max-width: 62ch; color: var(--gl-mute); font-size: 1rem; line-height: 1.5; }
+.gl-lede .gl-v { color: var(--gl-ink); font-weight: 500; }
+.gl-clock { text-align: right; flex: 0 1 auto !important; font-variant-numeric: tabular-nums; }
+.gl-clock-time { font: 400 clamp(1.9rem, 3.6vw, 2.8rem)/1 var(--gl-display); color: var(--gl-brass); }
+.gl-clock-date { margin-top: 6px; color: var(--gl-mute); font-size: .85rem; }
+
+.gl-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; padding-block: 12px; border-block: 1px solid var(--gl-line); }
+.gl-field { display: grid; gap: 5px; min-width: 0; }
+.gl-label { font-size: .68rem; letter-spacing: .09em; text-transform: uppercase; color: var(--gl-mute); }
+.gl-seg { display: flex; flex-wrap: wrap; gap: 2px; }
+.gl-btn {
+  font: 500 .8rem/1 var(--gl-text); color: var(--gl-ink); background: rgba(255, 255, 255, .05);
+  border: 1px solid transparent; padding: 8px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap;
+  font-variant-numeric: tabular-nums; transition: background .15s, color .15s;
+}
+.gl-btn:hover { background: rgba(224, 188, 120, .2); }
+.gl-btn[aria-pressed="true"] { background: var(--gl-brass); color: #1a1636; }
+.gl-btn:focus-visible, .gl-input:focus-visible { outline: 2px solid var(--gl-brass); outline-offset: 2px; }
+.gl-input {
+  font: 400 .85rem/1.2 var(--gl-text); color: var(--gl-ink); background-color: rgba(255, 255, 255, .06);
+  border: 1px solid var(--gl-line); border-radius: 4px; padding: 6px 8px; min-height: 32px; max-width: 100%; font-variant-numeric: tabular-nums;
+}
+select.gl-input option { background: var(--gl-night-2); color: var(--gl-ink); }
+.gl-num { width: 6.5rem; }
+.gl-status { display: inline-flex; align-items: center; gap: 7px; font-size: .8rem; color: var(--gl-ink); margin-left: auto; align-self: center; font-variant-numeric: tabular-nums; }
+.gl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gl-mute); flex: none; }
+.gl-dot.is-live { background: var(--gl-tulsi); }
+@media (prefers-reduced-motion: no-preference) { .gl-dot.is-live { animation: gl-pulse 2s infinite ease-out; } }
+@keyframes gl-pulse { 0% { box-shadow: 0 0 0 0 rgba(111, 207, 155, .6); } 100% { box-shadow: 0 0 0 10px rgba(111, 207, 155, 0); } }
+
+.gl-grid { display: grid; gap: clamp(16px, 2vw, 24px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.gl-card { background: var(--gl-panel); border: 1px solid var(--gl-line); border-radius: 6px; padding: clamp(14px, 1.8vw, 22px); min-width: 0; display: grid; gap: 12px; align-content: start; }
+.gl-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.gl-card-head > div:first-child { min-width: 0; flex: 1 1 12rem; }
+.gl-h { margin: 0; font: 400 1.3rem/1.2 var(--gl-display); color: var(--gl-ink); }
+.gl-note { margin: 4px 0 0; color: var(--gl-mute); font-size: .82rem; line-height: 1.4; }
+
+.gl-chart { position: relative; width: 100%; max-width: 620px; margin-inline: auto; min-height: 300px; }
+.gl-chart svg { display: block; width: 100%; height: auto; }
+.gl-wheel { position: relative; width: 100%; max-width: 720px; margin-inline: auto; min-height: 300px; }
+.gl-wheel canvas { display: block; touch-action: pan-y; }
+.gl-tip {
+  position: absolute; z-index: 3; pointer-events: none; background: #221f4c; border: 1px solid var(--gl-line); color: var(--gl-ink);
+  border-radius: 4px; padding: 6px 9px; font-size: .78rem; line-height: 1.4; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); max-width: 15rem; font-variant-numeric: tabular-nums;
+}
+.gl-tip b { display: block; font-weight: 600; color: var(--gl-brass); }
+
+.gl-scroll { overflow-x: auto; }
+.gl-table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.gl-table th { text-align: left; font-weight: 500; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gl-mute); padding: 6px 10px; border-bottom: 1px solid var(--gl-line); white-space: nowrap; }
+.gl-table td { padding: 8px 10px; border-bottom: 1px solid rgba(222, 186, 118, .1); white-space: nowrap; vertical-align: middle; }
+.gl-table tr:last-child td { border-bottom: 0; }
+.gl-table tbody tr:hover td { background: rgba(224, 188, 120, .08); }
+.gl-table .gl-r { text-align: right; }
+.gl-graha { display: flex; align-items: center; gap: 9px; }
+.gl-sw { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.gl-sub { color: var(--gl-mute); font-size: .78rem; }
+.gl-devan { font-family: var(--gl-deva); color: var(--gl-brass); margin-left: 6px; }
+.gl-chip { display: inline-block; padding: 2px 7px; border-radius: 3px; font-size: .74rem; border: 1px solid var(--gl-line); color: var(--gl-mute); }
+.gl-chip + .gl-chip { margin-left: 4px; }
+.gl-chip.good { color: var(--gl-tulsi); border-color: rgba(111, 207, 155, .5); }
+.gl-chip.warn { color: var(--gl-haldi); border-color: rgba(242, 193, 78, .5); }
+.gl-chip.bad { color: var(--gl-sindoor); border-color: rgba(240, 105, 74, .6); }
+
+.gl-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 14px 18px; margin: 0; }
+.gl-dl > div { min-width: 0; }
+.gl-dl dt { font-size: .68rem; letter-spacing: .09em; text-transform: uppercase; color: var(--gl-mute); }
+.gl-dl dd { margin: 3px 0 0; font: 400 1.15rem/1.25 var(--gl-display); color: var(--gl-ink); }
+.gl-dl .gl-until { display: block; font: 400 .78rem/1.35 var(--gl-text); color: var(--gl-mute); font-variant-numeric: tabular-nums; }
+.gl-dl dt.gl-dv { letter-spacing: 0; text-transform: none; font-size: .85rem; font-family: var(--gl-deva); }
+.gl-dl dd.gl-dv, .gl-h.gl-dv { font-family: var(--gl-deva); }
+.gl-dl dd.gl-dv .gl-until { font-family: var(--gl-text), var(--gl-deva); }
+.gl-strip { width: 100%; min-height: 76px; }
+.gl-strip svg { display: block; width: 100%; height: auto; }
+.gl-foot { color: var(--gl-mute); font-size: .85rem; line-height: 1.55; }
+.gl-foot summary { cursor: pointer; color: var(--gl-ink); }
+.gl-foot p { max-width: 72ch; margin: 8px 0 0; }
+.gl-foot a { color: var(--gl-brass); }
+.gl [hidden] { display: none !important; }
+.gl-page { display: grid; gap: clamp(16px, 2vw, 24px); min-width: 0; }
+.gl-page > * { min-width: 0; }
+.gl-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--gl-line); }
+.gl-tab { font: 500 .95rem/1 var(--gl-text); color: var(--gl-mute); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; cursor: pointer; margin-bottom: -1px; }
+.gl-tab:hover { color: var(--gl-ink); }
+.gl-tab[aria-pressed="true"] { color: var(--gl-brass); border-bottom-color: var(--gl-brass); }
+.gl-tab:focus-visible { outline: 2px solid var(--gl-brass); outline-offset: 2px; }
+.gl-uc-name { margin: 0; font: 400 clamp(2.2rem, 5vw, 3.6rem)/1 var(--gl-display); color: var(--gl-brass); }
+.gl-part { margin: 12px 0 0; font: 400 clamp(1.5rem, 3vw, 2.1rem)/1.15 var(--gl-display); color: var(--gl-ink); padding-top: 18px; border-top: 1px solid var(--gl-line); }
+.gl-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr)); gap: 12px; margin: 0; }
+.gl-tiles > div { background: var(--gl-panel); border: 1px solid var(--gl-line); border-radius: 6px; padding: 12px 14px; min-width: 0; }
+.gl-tiles dt { font-size: .68rem; letter-spacing: .09em; text-transform: uppercase; color: var(--gl-mute); }
+.gl-tiles dd { margin: 4px 0 0; font: 400 1.3rem/1.2 var(--gl-display); color: var(--gl-ink); }
+.gl-tiles .gl-until { display: block; margin-top: 3px; font: 400 .78rem/1.35 var(--gl-text); color: var(--gl-mute); }
+.gl-yogas { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; font-size: .9rem; line-height: 1.4; }
+.gl .gl-yogas b { font-weight: 600; color: var(--gl-brass); }
+.gl-dstrip { display: flex; gap: 2px; width: 100%; min-height: 44px; }
+.gl-dseg { flex: 1 1 0; min-width: 0; border: 0; border-radius: 3px; padding: 5px 2px; cursor: pointer; font: 500 .72rem/1.15 var(--gl-text); display: grid; gap: 1px; justify-items: center; overflow: hidden; opacity: .72; }
+.gl-dseg[aria-pressed="true"] { opacity: 1; outline: 2px solid #fff; outline-offset: 1px; }
+.gl-dseg:hover { opacity: 1; }
+.gl-dseg:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.gl-dyr { font-size: .66rem; font-variant-numeric: tabular-nums; }
+.gl-table tr.gl-go { cursor: pointer; }
+.gl-table tr.gl-now td { background: rgba(224, 188, 120, .16); }
+.gl .gl-table .gl-total td { font-weight: 600; border-top: 1px solid var(--gl-line); }
+.gl-lensbar { background: #17163a; border: 1px solid var(--gl-line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 10px; }
+.gl-lensrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.gl-now-date { font: 400 1.25rem/1.1 var(--gl-display); color: var(--gl-brass); font-variant-numeric: tabular-nums; }
+.gl-now-age { font-size: .82rem; color: var(--gl-mute); }
+.gl-scrub { width: 100%; accent-color: var(--gl-brass); margin: 0; }
+.gl-key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .78rem; color: var(--gl-mute); margin: 0; }
+.gl-key span { display: inline-flex; align-items: center; gap: 6px; }
+.gl-key i { display: inline-block; width: 16px; height: 10px; border-radius: 2px; flex: none; }
+.gl-river { position: relative; width: 100%; min-height: 300px; }
+.gl-dial { position: relative; width: 100%; max-width: 720px; margin-inline: auto; min-height: 300px; }
+.gl-dial canvas { display: block; cursor: pointer; touch-action: pan-y; }
+.gl-tabset { display: contents; }
+.gl-tab-add { font-size: 1.25rem; color: var(--gl-brass); padding-block: 6px; }
+.gl-gbar { display: block; height: 4px; margin-top: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+.gl-gbar i { display: block; height: 100%; }
+.gl-report { display: grid; gap: 14px; }
+.gl-report p { margin: 0; font-size: .92rem; line-height: 1.6; color: var(--gl-ink); max-width: 80ch; }
+.gl-report .gl-rep-lead { font: 400 1.08rem/1.55 var(--gl-display); }
+.gl-rep-sec { border-left: 2px solid var(--gl-line); padding-left: 14px; display: grid; gap: 6px; }
+.gl-rep-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gl-rep-head h4 { margin: 0; font: 500 1rem/1.2 var(--gl-text); color: var(--gl-brass); }
+.gl-rep-bar { width: 120px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.gl-rep-bar i { display: block; height: 100%; }
+.gl-report .gl-rep-close { color: var(--gl-mute); font-style: italic; }
+.gl-rectify { display: grid; gap: 6px; justify-items: start; }
+.gl-rplace #r-place { width: 14rem; max-width: 100%; }
+.gl-rectify-now { font-size: .9rem; font-variant-numeric: tabular-nums; }
+.gl-namerow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.gl-delete-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .85rem; color: var(--gl-ink); }
+.gl-btn-bad { background: var(--gl-sindoor); color: #1a1636; }
+.gl-btn-bad:hover { background: #ff8467; }
+.gl-btn-go { background: var(--gl-brass); color: #1a1636; }
+.gl-btn-go:hover { background: #f0d095; }
+.gl-addgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px 16px; }
+.gl-addgrid .gl-input { width: 100%; box-sizing: border-box; }
+.gl-add-err { margin: 0; color: var(--gl-sindoor); font-size: .85rem; }
+.gl-add-err:empty, .gl-note:empty { display: none; }
+@media (min-width: 900px) { .gl-lensbar { position: sticky; top: 0; z-index: 5; } }
+@media (max-width: 640px) { .gl-hide-sm { display: none; } .gl-clock { text-align: left; } .gl-status { margin-left: 0; } }
+</style>
+</head>
+<body>
+<div id="dash-root">
+<div class="gl">
+  <header class="gl-head" id="top">
+    <div>
+      <h1 class="gl-title">Graha Live <span lang="sa">ग्रह गोचर</span></h1>
+      <p class="gl-lede">At <span class="gl-v" data-draw="lede-place">—</span>, <span class="gl-v" data-draw="lede-lagna">—</span> is rising, the Moon is in <span class="gl-v" data-draw="lede-moon">—</span>, and <span class="gl-v" data-draw="lede-retro">—</span>.</p>
+    </div>
+    <div class="gl-clock">
+      <div class="gl-clock-time" data-draw="clock-time">—</div>
+      <div class="gl-clock-date" data-draw="clock-date">—</div>
+    </div>
+  </header>
+
+  <nav class="gl-tabs" aria-label="Pages">
+    <button type="button" class="gl-tab" id="tab-sky" data-page="sky" aria-pressed="true">The sky now</button>
+    <span class="gl-tabset" data-draw="p-tabs"></span>
+    <button type="button" class="gl-tab gl-tab-add" id="tab-add" aria-expanded="false" aria-label="Add a person's chart and transits page" title="Add a person">+</button>
+  </nav>
+
+  <datalist id="gl-places" data-draw="add-places"></datalist>
+  <datalist id="gl-zones" data-draw="add-zones"></datalist>
+
+  <section class="gl-card" id="add-person" hidden>
+    <div class="gl-card-head"><div>
+      <h2 class="gl-h">Add a person</h2>
+      <p class="gl-note">This builds a birth chart and transits page for the person you add. Added pages and their birth details are kept only in this browser on this device, and are never uploaded.</p>
+    </div></div>
+    <div class="gl-addgrid">
+      <label class="gl-field"><span class="gl-label">Name</span><input class="gl-input" id="add-name" type="text" maxlength="40" autocomplete="off"></label>
+      <label class="gl-field"><span class="gl-label">Date of birth</span><input class="gl-input" id="add-date" type="date" min="1800-01-01" max="2100-12-31"></label>
+      <label class="gl-field"><span class="gl-label">Time of birth</span><input class="gl-input" id="add-time" type="time" step="60"></label>
+      <label class="gl-field"><span class="gl-label">Place of birth</span><input class="gl-input" id="add-place" type="text" list="gl-places" maxlength="80" autocomplete="off" placeholder="Start typing a city"></label>
+      <label class="gl-field"><span class="gl-label">Latitude (north positive)</span><input class="gl-input" id="add-lat" type="number" step="0.0001" min="-66" max="66"></label>
+      <label class="gl-field"><span class="gl-label">Longitude (east positive)</span><input class="gl-input" id="add-lon" type="number" step="0.0001" min="-180" max="180"></label>
+      <label class="gl-field"><span class="gl-label">Time zone</span><input class="gl-input" id="add-tz" type="text" list="gl-zones" value="Asia/Kolkata" autocomplete="off"></label>
+    </div>
+    <p class="gl-note" data-draw="add-hint"></p>
+    <p class="gl-add-err" role="alert" data-draw="add-err"></p>
+    <p class="gl-note" data-draw="add-store"></p>
+    <div class="gl-seg">
+      <button type="button" class="gl-btn gl-btn-go" id="add-save">Build page</button>
+      <button type="button" class="gl-btn" id="add-cancel">Cancel</button>
+    </div>
+  </section>
+
+  <section class="gl-bar" aria-label="Time and place controls">
+    <div class="gl-field">
+      <span class="gl-label">Time flow</span>
+      <div class="gl-seg" role="group" aria-label="Time flow">
+        <button type="button" class="gl-btn" data-rate="-86400" aria-pressed="false">−1 day/s</button>
+        <button type="button" class="gl-btn" data-rate="-3600" aria-pressed="false">−1 hr/s</button>
+        <button type="button" class="gl-btn" data-rate="0" aria-pressed="false">Pause</button>
+        <button type="button" class="gl-btn" data-rate="live" aria-pressed="true">Live</button>
+        <button type="button" class="gl-btn" data-rate="3600" aria-pressed="false">1 hr/s</button>
+        <button type="button" class="gl-btn" data-rate="86400" aria-pressed="false">1 day/s</button>
+        <button type="button" class="gl-btn" data-rate="864000" aria-pressed="false">10 days/s</button>
+      </div>
+    </div>
+    <label class="gl-field">
+      <span class="gl-label">Jump to date and time</span>
+      <input class="gl-input" id="gl-when" type="datetime-local" step="60">
+    </label>
+    <label class="gl-field">
+      <span class="gl-label">Place</span>
+      <select class="gl-input" id="gl-city" data-draw="city"></select>
+    </label>
+    <div class="gl-field" id="gl-custom" hidden>
+      <span class="gl-label">Latitude, longitude (uses your device's time zone)</span>
+      <div class="gl-seg">
+        <input class="gl-input gl-num" id="gl-lat" type="number" step="0.0001" min="-66" max="66" aria-label="Latitude, north positive">
+        <input class="gl-input gl-num" id="gl-lon" type="number" step="0.0001" min="-180" max="180" aria-label="Longitude, east positive">
+      </div>
+    </div>
+    <div class="gl-field">
+      <span class="gl-label">Rahu and Ketu</span>
+      <div class="gl-seg" role="group" aria-label="Node type">
+        <button type="button" class="gl-btn" data-node="mean" aria-pressed="true">Mean</button>
+        <button type="button" class="gl-btn" data-node="true" aria-pressed="false">True</button>
+      </div>
+    </div>
+    <div class="gl-status"><span class="gl-dot is-live" id="gl-dot"></span><span data-draw="status">—</span></div>
+  </section>
+
+  <section class="gl-page" id="sky" data-page-section="sky">
+  <div class="gl-grid">
+    <section class="gl-card" id="chart">
+      <div class="gl-card-head">
+        <div>
+          <h2 class="gl-h">North Indian chart</h2>
+          <p class="gl-note" data-draw="chart-note">—</p>
+        </div>
+        <div class="gl-seg" role="group" aria-label="Chart type">
+          <button type="button" class="gl-btn" data-chart="d1" aria-pressed="true">Rashi D1</button>
+          <button type="button" class="gl-btn" data-chart="moon" aria-pressed="false">Chandra</button>
+          <button type="button" class="gl-btn" data-chart="d9" aria-pressed="false">Navamsa D9</button>
+        </div>
+      </div>
+      <div class="gl-chart" data-draw="chart">—</div>
+      <p class="gl-note">The top diamond is house 1. Numbers mark the rashi in each house: 1 is Aries, 12 is Pisces. R means retrograde.</p>
+    </section>
+
+    <section class="gl-card" id="wheel">
+      <div class="gl-card-head">
+        <div>
+          <h2 class="gl-h">The sky in motion</h2>
+          <p class="gl-note">Sidereal zodiac with the rising point on the left, so the wheel turns with the Earth. The upper half is above the horizon.</p>
+        </div>
+      </div>
+      <div class="gl-wheel" data-draw="wheel"></div>
+      <p class="gl-note">Tails show each graha's recent path. A hooked tail and a red ring mean retrograde. The Moon's phase sits at the centre, and the inner band counts the nakshatras.</p>
+    </section>
+  </div>
+
+  <section class="gl-card" id="grahas">
+    <div class="gl-card-head">
+      <div>
+        <h2 class="gl-h">Graha positions</h2>
+        <p class="gl-note">Sidereal longitude with Lahiri ayanamsa <span data-draw="ayan">—</span>. Houses are whole-sign from the Lagna.</p>
+      </div>
+    </div>
+    <div class="gl-scroll">
+      <table class="gl-table">
+        <thead><tr>
+          <th>Graha</th><th>Rashi</th><th>Degree</th><th>Nakshatra</th><th class="gl-hide-sm">Lord</th><th>Pada</th><th>House</th>
+          <th class="gl-r gl-hide-sm">Speed °/day</th><th>Motion</th><th>Dignity</th>
+        </tr></thead>
+        <tbody data-draw="table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="gl-grid">
+    <section class="gl-card" id="panchang">
+      <div class="gl-card-head"><div>
+        <h2 class="gl-h gl-dv" lang="sa">पंचांग</h2>
+        <p class="gl-note">The five limbs of the day. Each shows when it ends at this place.</p>
+      </div></div>
+      <dl class="gl-dl">
+        <div><dt class="gl-dv" lang="sa">तिथि</dt><dd class="gl-dv" lang="sa" data-draw="p-tithi">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">वार</dt><dd class="gl-dv" lang="sa" data-draw="p-vara">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">नक्षत्र</dt><dd class="gl-dv" lang="sa" data-draw="p-nak">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">योग</dt><dd class="gl-dv" lang="sa" data-draw="p-yoga">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">करण</dt><dd class="gl-dv" lang="sa" data-draw="p-karana">—</dd></div>
+        <div><dt>Moon lit</dt><dd data-draw="p-lit">—</dd></div>
+      </dl>
+    </section>
+
+    <section class="gl-card" id="day">
+      <div class="gl-card-head"><div>
+        <h2 class="gl-h">Day timings</h2>
+        <p class="gl-note">The Hindu day runs from one sunrise to the next. The bright line marks the current moment.</p>
+      </div></div>
+      <div class="gl-strip" data-draw="strip"></div>
+      <dl class="gl-dl">
+        <div><dt>Sunrise, sunset</dt><dd data-draw="d-sun">—</dd></div>
+        <div><dt>Moonrise, moonset</dt><dd data-draw="d-moon">—</dd></div>
+        <div><dt>Rahu Kaal</dt><dd data-draw="d-rahu">—</dd></div>
+        <div><dt>Yamaganda</dt><dd data-draw="d-yama">—</dd></div>
+        <div><dt>Gulika Kaal</dt><dd data-draw="d-gulika">—</dd></div>
+        <div><dt>Abhijit Muhurta</dt><dd data-draw="d-abhijit">—</dd></div>
+        <div><dt>Brahma Muhurta</dt><dd data-draw="d-brahma">—</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <section class="gl-card" id="next">
+    <div class="gl-card-head"><div>
+      <h2 class="gl-h">Coming up</h2>
+      <p class="gl-note">The next sign change and change of direction for each graha, soonest first. A sign stay lasts until the graha changes sign again, and a direct or retrograde spell until it next turns.</p>
+    </div></div>
+    <div class="gl-scroll">
+      <table class="gl-table">
+        <thead><tr><th>When</th><th>In</th><th>Graha</th><th>Event</th><th>Lasts until</th></tr></thead>
+        <tbody data-draw="events"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="gl-foot">
+    <summary>How this is calculated</summary>
+    <p>Positions are worked out in your browser, with no data feed. Astronomy Engine (MIT licence, by Don Cross) gives apparent geocentric planet positions, accurate to about one arcminute. The Lahiri (Chitrapaksha) ayanamsa then converts them to the sidereal zodiac, using the same starting definition as the Swiss Ephemeris.</p>
+    <p>Rahu and Ketu use the mean lunar node by default, as many Indian calendars do. Switch to True to follow the Moon's actual node, which can change sign days earlier or later. Sunrise and sunset use the top edge of the Sun with standard refraction, at sea level. Panchang sites can differ by a few minutes because of these choices.</p>
+    <p>To see the chart for any moment, such as a birth, pick the place and enter the date and time above. To follow one person's transits, add them with the + tab; their details stay in this browser only.</p>
+    <p>City coordinates come from GeoNames (geonames.org), used under the Creative Commons Attribution 4.0 licence.</p>
+  </details>
+  </section>
+
+  <section class="gl-page" id="uc" data-page-section="uc" hidden>
+    <header>
+      <div class="gl-namerow">
+        <h2 class="gl-uc-name" id="uc-name" data-draw="p-name">—</h2>
+        <div class="gl-rectify" id="rectify">
+          <span class="gl-label">Birth time and place correction</span>
+          <div class="gl-seg" role="group" aria-label="Shift the birth time">
+            <button type="button" class="gl-btn" data-shift="-15">−15 min</button>
+            <button type="button" class="gl-btn" data-shift="-5">−5 min</button>
+            <button type="button" class="gl-btn" data-shift="-1">−1 min</button>
+            <button type="button" class="gl-btn" data-shift="1">+1 min</button>
+            <button type="button" class="gl-btn" data-shift="5">+5 min</button>
+            <button type="button" class="gl-btn" data-shift="15">+15 min</button>
+          </div>
+          <div class="gl-seg gl-rplace">
+            <input class="gl-input" id="r-place" type="text" list="gl-places" maxlength="80" autocomplete="off" aria-label="Birth place, pick from the list">
+            <input class="gl-input gl-num" id="r-lat" type="number" step="0.0001" min="-66" max="66" aria-label="Birth latitude, north positive">
+            <input class="gl-input gl-num" id="r-lon" type="number" step="0.0001" min="-180" max="180" aria-label="Birth longitude, east positive">
+          </div>
+          <div class="gl-rectify-now"><span class="gl-v" data-draw="r-time">—</span> <span class="gl-sub" data-draw="r-diff">—</span></div>
+          <div class="gl-seg">
+            <button type="button" class="gl-btn gl-btn-go" id="r-save" hidden>Save correction</button>
+            <button type="button" class="gl-btn" id="r-undo" hidden>Undo correction</button>
+          </div>
+        </div>
+        <div class="gl-delete" id="person-delete" hidden>
+          <button type="button" class="gl-btn" id="delete-start">Delete this page</button>
+          <div class="gl-delete-ask" id="delete-ask" hidden>
+            <span>Delete this page and its birth details? This can't be undone.</span>
+            <button type="button" class="gl-btn gl-btn-bad" id="delete-yes">Delete</button>
+            <button type="button" class="gl-btn" id="delete-no">Keep</button>
+          </div>
+        </div>
+      </div>
+      <p class="gl-lede">Born <span class="gl-v" data-draw="u-when">—</span> in <span class="gl-v" data-draw="u-place">—</span> (<span data-draw="u-coords">—</span>). <span class="gl-v" data-draw="u-rising">—</span> was rising, and the Moon was in <span class="gl-v" data-draw="u-moonin">—</span>, in <span class="gl-v" data-draw="u-naknm">—</span>. Lahiri ayanamsa at birth: <span data-draw="u-ayan">—</span>.</p>
+    </header>
+
+    <div class="gl-grid">
+      <section class="gl-card" id="uc-chart">
+        <div class="gl-card-head">
+          <div>
+            <h3 class="gl-h">Birth chart</h3>
+            <p class="gl-note" data-draw="u-chart-note">—</p>
+          </div>
+          <div class="gl-seg" role="group" aria-label="Birth chart type">
+            <button type="button" class="gl-btn" data-nchart="d1" aria-pressed="true">Rashi D1</button>
+            <button type="button" class="gl-btn" data-nchart="moon" aria-pressed="false">Chandra</button>
+            <button type="button" class="gl-btn" data-nchart="d9" aria-pressed="false">Navamsa D9</button>
+          </div>
+        </div>
+        <div class="gl-chart" data-draw="u-chart">—</div>
+        <p class="gl-note">The top diamond is house 1. Numbers mark the sign in each house: 1 is Aries, 12 is Pisces. R means retrograde. Select a planet to light up its house in its own colour and the houses it aspects in blue, or select a house to draw lines from every planet that aspects it. A pink dashed line then runs to where that house's lord sits.</p>
+      </section>
+
+      <div class="gl-page">
+        <section class="gl-card" id="uc-panchang">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h gl-dv" lang="sa">जन्म पंचांग</h3>
+            <p class="gl-note">The five limbs of the day at the moment of birth.</p>
+          </div></div>
+          <dl class="gl-dl">
+            <div><dt class="gl-dv" lang="sa">तिथि</dt><dd class="gl-dv" lang="sa" data-draw="u-p-tithi">—</dd></div>
+            <div><dt class="gl-dv" lang="sa">वार</dt><dd class="gl-dv" lang="sa" data-draw="u-p-vara">—</dd></div>
+            <div><dt class="gl-dv" lang="sa">नक्षत्र</dt><dd class="gl-dv" lang="sa" data-draw="u-p-nak">—</dd></div>
+            <div><dt class="gl-dv" lang="sa">योग</dt><dd class="gl-dv" lang="sa" data-draw="u-p-yoga">—</dd></div>
+            <div><dt class="gl-dv" lang="sa">करण</dt><dd class="gl-dv" lang="sa" data-draw="u-p-kar">—</dd></div>
+            <div><dt>Sunrise, sunset</dt><dd data-draw="u-p-sun">—</dd></div>
+          </dl>
+        </section>
+        <section class="gl-card" id="uc-attrs">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Traditional attributes</h3>
+            <p class="gl-note">Read from the Moon's sign and nakshatra at birth.</p>
+          </div></div>
+          <dl class="gl-dl">
+            <div><dt>Name syllable</dt><dd data-draw="u-a-akshara">—</dd></div>
+            <div><dt>Varna</dt><dd data-draw="u-a-varna">—</dd></div>
+            <div><dt>Vashya</dt><dd data-draw="u-a-vashya">—</dd></div>
+            <div><dt>Yoni</dt><dd data-draw="u-a-yoni">—</dd></div>
+            <div><dt>Gana</dt><dd data-draw="u-a-gana">—</dd></div>
+            <div><dt>Nadi</dt><dd data-draw="u-a-nadi">—</dd></div>
+            <div><dt>Element</dt><dd data-draw="u-a-tatva">—</dd></div>
+            <div><dt>Nakshatra deity</dt><dd data-draw="u-a-deity">—</dd></div>
+          </dl>
+        </section>
+      </div>
+    </div>
+
+    <section class="gl-card" id="uc-grahas">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Planets at birth</h3>
+        <p class="gl-note">Sidereal positions with whole-sign houses. "Rules" lists the houses whose signs the planet lords.</p>
+      </div></div>
+      <div class="gl-scroll">
+        <table class="gl-table">
+          <thead><tr><th>Graha</th><th>Sign</th><th>Degree</th><th>Nakshatra</th><th>Pada</th><th class="gl-hide-sm">Lord</th><th>House</th><th class="gl-hide-sm">Rules</th><th>Navamsa</th><th class="gl-hide-sm">Karaka</th><th>Status</th></tr></thead>
+          <tbody data-draw="u-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="gl-card" id="uc-dasha">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Vimshottari dasha</h3>
+        <p class="gl-note">Each block is a major period, labelled with the year it ends and sized by its length. Select one to list its sub-periods, then select a sub-period to see the transits at its start.</p>
+      </div></div>
+      <div class="gl-dstrip" data-draw="u-dasha"></div>
+      <div class="gl-scroll">
+        <table class="gl-table">
+          <thead><tr><th>Period</th><th>From</th><th>Until</th><th class="gl-r">Length</th></tr></thead>
+          <tbody data-draw="u-antar"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="gl-card" id="uc-tara">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Tara from the birth nakshatra</h3>
+        <p class="gl-note">The 27 nakshatras counted from the birth star into nine taras, three stars each. The taras show which stars, and which planets in them, support or strain this person. The highlighted row holds today's Moon and updates with the time controls.</p>
+      </div></div>
+      <dl class="gl-tiles">
+        <div><dt>Birth nakshatra</dt><dd data-draw="n-tara-birth">—</dd></div>
+        <div><dt>Tara bala now</dt><dd data-draw="n-tara-today">—</dd></div>
+      </dl>
+      <div class="gl-scroll">
+        <table class="gl-table">
+          <thead><tr><th>Tara</th><th>Nakshatras</th><th class="gl-hide-sm">Lord</th><th>Birth planets</th><th>Transits now</th></tr></thead>
+          <tbody data-draw="n-tara"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="gl-page" id="transit-block">
+    <h2 class="gl-part" id="transits">Transits over <span data-draw="p-name">—</span>'s chart</h2>
+    <p class="gl-note" data-draw="t-same">—</p>
+
+    <section class="gl-card" id="now-panchang">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Panchang now <span class="gl-dv" lang="sa">पंचांग</span></h3>
+        <p class="gl-note">For <span data-draw="c-place">—</span> at the chosen time. Change the place from the top bar. The last two show how today's Moon sits for this person.</p>
+      </div></div>
+      <dl class="gl-dl">
+        <div><dt class="gl-dv" lang="sa">तिथि</dt><dd class="gl-dv" lang="sa" data-draw="c-tithi">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">वार</dt><dd class="gl-dv" lang="sa" data-draw="c-vara">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">नक्षत्र</dt><dd class="gl-dv" lang="sa" data-draw="c-nak">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">योग</dt><dd class="gl-dv" lang="sa" data-draw="c-yoga">—</dd></div>
+        <div><dt class="gl-dv" lang="sa">करण</dt><dd class="gl-dv" lang="sa" data-draw="c-karana">—</dd></div>
+        <div><dt>Sunrise, sunset</dt><dd data-draw="c-sun">—</dd></div>
+        <div><dt>Rahu Kaal</dt><dd data-draw="c-rahu">—</dd></div>
+        <div><dt>Moon now</dt><dd data-draw="c-moon">—</dd></div>
+        <div><dt>Tara bala</dt><dd data-draw="c-tara">—</dd></div>
+      </dl>
+    </section>
+
+    <div class="gl-lensbar" id="lens-controls" aria-label="Transit time and layer controls">
+      <div class="gl-lensrow">
+        <div><span class="gl-now-date" data-draw="t-date">—</span> <span class="gl-now-age">Age: <span data-draw="t-age">—</span></span></div>
+        <div class="gl-seg" role="group" aria-label="Step through time">
+          <button type="button" class="gl-btn" data-step="-365">−1 yr</button>
+          <button type="button" class="gl-btn" data-step="-30">−1 mo</button>
+          <button type="button" class="gl-btn" data-step="-7">−1 wk</button>
+          <button type="button" class="gl-btn" data-step="-1">−1 d</button>
+          <button type="button" class="gl-btn" data-step="1">+1 d</button>
+          <button type="button" class="gl-btn" data-step="7">+1 wk</button>
+          <button type="button" class="gl-btn" data-step="30">+1 mo</button>
+          <button type="button" class="gl-btn" data-step="365">+1 yr</button>
+        </div>
+        <div class="gl-seg" role="group" aria-label="Play">
+          <button type="button" class="gl-btn" data-rate="live" aria-pressed="true">Live</button>
+          <button type="button" class="gl-btn" data-rate="0" aria-pressed="false">Pause</button>
+          <button type="button" class="gl-btn" data-rate="86400" aria-pressed="false">1 day/s</button>
+          <button type="button" class="gl-btn" data-rate="604800" aria-pressed="false">7 days/s</button>
+        </div>
+      </div>
+      <input class="gl-scrub" id="gl-scrub" type="range" min="0" max="1000" step="1" value="0" aria-label="Move through the timeline window">
+      <div class="gl-lensrow">
+        <div class="gl-seg" role="group" aria-label="Spotlight a planet">
+          <button type="button" class="gl-btn" data-focus="all" aria-pressed="true">All</button>
+          <button type="button" class="gl-btn" data-focus="su" aria-pressed="false">Sun</button>
+          <button type="button" class="gl-btn" data-focus="mo" aria-pressed="false">Moon</button>
+          <button type="button" class="gl-btn" data-focus="ma" aria-pressed="false">Mars</button>
+          <button type="button" class="gl-btn" data-focus="me" aria-pressed="false">Mercury</button>
+          <button type="button" class="gl-btn" data-focus="ju" aria-pressed="false">Jupiter</button>
+          <button type="button" class="gl-btn" data-focus="ve" aria-pressed="false">Venus</button>
+          <button type="button" class="gl-btn" data-focus="sa" aria-pressed="false">Saturn</button>
+          <button type="button" class="gl-btn" data-focus="ra" aria-pressed="false">Rahu</button>
+          <button type="button" class="gl-btn" data-focus="ke" aria-pressed="false">Ketu</button>
+        </div>
+        <div class="gl-seg" role="group" aria-label="Layers">
+          <button type="button" class="gl-btn" data-layer="natal" aria-pressed="true">Birth</button>
+          <button type="button" class="gl-btn" data-layer="transit" aria-pressed="true">Transit</button>
+          <button type="button" class="gl-btn" data-layer="aspects" aria-pressed="true">Contacts</button>
+        </div>
+      </div>
+    </div>
+
+    <dl class="gl-tiles" id="transit-key">
+      <div><dt>Running dasha</dt><dd data-draw="t-s-dasha">—</dd></div>
+      <div><dt>Closest contact</dt><dd data-draw="t-s-hit">—</dd></div>
+      <div><dt>Saturn cycle</dt><dd data-draw="t-s-sat">—</dd></div>
+      <div><dt>Jupiter</dt><dd data-draw="t-s-jup">—</dd></div>
+    </dl>
+
+    <div class="gl-grid">
+      <section class="gl-card" id="lens">
+        <div class="gl-card-head"><div>
+          <h3 class="gl-h">Transit lens</h3>
+          <p class="gl-note">The birth chart stays fixed while the transiting planets move through its houses. Select any planet, at birth or in transit, to light up its house in its own colour and the houses it aspects in blue. Select a house to draw lines from every planet that aspects it. Hover a house for its details.</p>
+        </div></div>
+        <div class="gl-chart" data-draw="t-lens">—</div>
+        <p class="gl-key"><span>Plain label: birth planet</span><span><i style="border:1px solid #e0bc78;border-radius:6px"></i>Pill: transiting planet</span><span><i style="border:1px solid #fff"></i>Selected planet</span><span><i style="background:rgba(69,184,230,.5)"></i>Its aspects</span><span><i style="height:0;border-top:2px solid #e0bc78"></i>Birth planet aspecting the selected house</span><span><i style="height:0;border-top:2px dotted #e0bc78"></i>Transit planet aspecting it</span><span><i style="height:0;border-top:2px dashed #e879f9"></i>Where the selected house's lord sits (birth chart)</span></p>
+      </section>
+
+      <section class="gl-card" id="dial">
+        <div class="gl-card-head"><div>
+          <h3 class="gl-h">Orbit dial</h3>
+          <p class="gl-note">Birth planets sit on the inner ring as solid discs, and transits circle the outer ring as glowing outlines. A thread lights up whenever a transit comes within <span data-draw="t-orb1">—</span> of a birth point. Select any planet, at birth or in transit, to light up the whole house it occupies in its own colour and the houses it aspects in blue. A selected transit also shows its path.</p>
+        </div></div>
+        <div class="gl-dial" data-draw="t-dial"></div>
+      </section>
+    </div>
+
+    <section class="gl-card" id="river">
+      <div class="gl-card-head">
+        <div>
+          <h3 class="gl-h">Transit river</h3>
+          <p class="gl-note">Each planet's journey through the birth chart's houses, with the house number on each stretch. Click or drag anywhere to move every chart to that date, and select a planet's name to spotlight it.</p>
+        </div>
+        <div class="gl-seg" role="group" aria-label="Timeline span">
+          <button type="button" class="gl-btn" data-span="3m" aria-pressed="false">3 months</button>
+          <button type="button" class="gl-btn" data-span="1y" aria-pressed="false">1 year</button>
+          <button type="button" class="gl-btn" data-span="3y" aria-pressed="true">3 years</button>
+          <button type="button" class="gl-btn" data-span="12y" aria-pressed="false">12 years</button>
+          <button type="button" class="gl-btn" data-span="30y" aria-pressed="false">30 years</button>
+        </div>
+      </div>
+      <div class="gl-river" data-draw="t-river"></div>
+      <p class="gl-key"><span><i style="background:rgba(111,207,155,.42)"></i>Favourable from the Moon</span><span><i style="background:rgba(240,105,74,.28)"></i>Less favourable</span><span><i style="background:#f0694a;height:2px"></i>Retrograde</span><span>◆ Exact conjunction with a birth point</span><span>The Moon's row appears at 3 months</span></p>
+    </section>
+
+    <section class="gl-card" id="gochar">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Where each transit falls</h3>
+        <p class="gl-note">Select a row to spotlight that planet. Sign bindus are the sign's total, and own bindus are the planet's own score there. Higher is traditionally stronger.</p>
+      </div></div>
+      <div class="gl-scroll">
+        <table class="gl-table">
+          <thead><tr><th>Transit</th><th>Now in</th><th>House</th><th class="gl-hide-sm">Birth planets there</th><th>From the Moon</th><th class="gl-r">Sign bindus</th><th class="gl-r">Own bindus</th></tr></thead>
+          <tbody data-draw="t-gochar"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="gl-card" id="upcoming">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Coming up for <span data-draw="p-name">—</span></h3>
+        <p class="gl-note">The next sign change and change of direction for each planet, soonest first, with the house of this birth chart it moves into or turns in. Select a row to jump to that moment.</p>
+      </div></div>
+      <div class="gl-scroll">
+        <table class="gl-table">
+          <thead><tr><th>When</th><th>In</th><th>Graha</th><th>Event</th><th>House</th><th>Lasts until</th></tr></thead>
+          <tbody data-draw="t-upcoming"></tbody>
+        </table>
+      </div>
+    </section>
+
+    </div>
+
+    <h2 class="gl-part" id="synastry">Synastry: <span data-draw="p-name">—</span> and <span data-draw="s-name">—</span></h2>
+    <p class="gl-note" data-draw="s-intro">—</p>
+
+    <section class="gl-card" id="syn-pick">
+      <div class="gl-card-head"><div>
+        <h3 class="gl-h">Second person</h3>
+        <p class="gl-note">Pick a saved chart, or enter birth details to compare without saving them.</p>
+      </div></div>
+      <div class="gl-addgrid">
+        <label class="gl-field"><span class="gl-label">Saved chart</span><select class="gl-input" id="s-choose" data-draw="s-choose"></select></label>
+      </div>
+      <div class="gl-addgrid">
+        <label class="gl-field"><span class="gl-label">Name</span><input class="gl-input" id="s-name-in" type="text" maxlength="40" autocomplete="off"></label>
+        <label class="gl-field"><span class="gl-label">Date of birth</span><input class="gl-input" id="s-date" type="date" min="1800-01-01" max="2100-12-31"></label>
+        <label class="gl-field"><span class="gl-label">Time of birth</span><input class="gl-input" id="s-time" type="time" step="60"></label>
+        <label class="gl-field"><span class="gl-label">Place of birth</span><input class="gl-input" id="s-place" type="text" list="gl-places" maxlength="80" autocomplete="off" placeholder="Start typing a city"></label>
+        <label class="gl-field"><span class="gl-label">Latitude</span><input class="gl-input" id="s-lat" type="number" step="0.0001" min="-66" max="66"></label>
+        <label class="gl-field"><span class="gl-label">Longitude</span><input class="gl-input" id="s-lon" type="number" step="0.0001" min="-180" max="180"></label>
+        <label class="gl-field"><span class="gl-label">Time zone</span><input class="gl-input" id="s-tz" type="text" list="gl-zones" value="Asia/Kolkata" autocomplete="off"></label>
+      </div>
+      <p class="gl-add-err" role="alert" data-draw="s-err"></p>
+      <div class="gl-seg"><button type="button" class="gl-btn gl-btn-go" id="s-go">Compare</button></div>
+      <span data-draw="s-show"></span>
+    </section>
+
+    <div class="gl-page" data-syn-body hidden>
+      <div class="gl-lensbar gl-synbar" id="syn-controls">
+        <div class="gl-lensrow">
+          <div class="gl-field"><span class="gl-label">Houses counted from</span>
+            <div class="gl-seg" role="group" aria-label="Whose houses the synastry charts use">
+              <button type="button" class="gl-btn" data-sbase="me" aria-pressed="true"><span data-draw="p-name">—</span>'s chart</button>
+              <button type="button" class="gl-btn" data-sbase="them" aria-pressed="false"><span data-draw="s-name2">—</span>'s chart</button>
+            </div>
+          </div>
+          <div class="gl-field"><span class="gl-label">For Guna Milan, <span data-draw="s-role-me">—</span> is the</span>
+            <div class="gl-seg" role="group" aria-label="Role in Guna Milan">
+              <button type="button" class="gl-btn" data-role="groom" aria-pressed="true">Groom</button>
+              <button type="button" class="gl-btn" data-role="bride" aria-pressed="false">Bride</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <dl class="gl-tiles" id="syn-key">
+        <div><dt>Guna Milan</dt><dd><span data-draw="s-guna-total">—</span><span class="gl-until" data-draw="s-guna-verdict"></span></dd></div>
+        <div><dt>Moon signs</dt><dd data-draw="s-moons">—</dd></div>
+        <div><dt>Lagnas</dt><dd data-draw="s-lagnas">—</dd></div>
+        <div><dt><span data-draw="p-name">—</span>'s dasha now</dt><dd data-draw="s-dasha-a">—</dd></div>
+        <div><dt><span data-draw="s-name3">—</span>'s dasha now</dt><dd data-draw="s-dasha-b">—</dd></div>
+      </dl>
+
+      <div class="gl-grid">
+        <section class="gl-card" id="syn-lens">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Synastry lens</h3>
+            <p class="gl-note">One person's chart stays fixed and the other's planets are placed in its houses. Select a planet to light up its house and aspects, or select a house to draw lines from every planet that aspects it.</p>
+          </div></div>
+          <div class="gl-chart" data-draw="s-lens">—</div>
+          <p class="gl-key"><span>Plain label: the fixed chart's planet</span><span><i style="border:1px dashed #e0bc78;border-radius:2px"></i>Dashed box: the other person's planet</span><span><i style="height:0;border-top:2px solid #e0bc78"></i>Aspect from the fixed chart</span><span><i style="height:0;border-top:2px dotted #e0bc78"></i>Aspect from the other chart</span><span><i style="height:0;border-top:2px dashed #e879f9"></i>Where the selected house's lord sits (fixed chart)</span></p>
+        </section>
+        <section class="gl-card" id="syn-dial">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Synastry dial</h3>
+            <p class="gl-note">The fixed chart's planets sit on the inner ring and the other person's on the outer ring in dashed circles. Threads join planets within <span data-draw="t-orb1">—</span> by conjunction (solid) or graha aspect (dashed).</p>
+          </div></div>
+          <div class="gl-dial" data-draw="s-dial"></div>
+        </section>
+      </div>
+
+      <div class="gl-grid">
+        <section class="gl-card" id="syn-d9-a">
+          <div class="gl-card-head"><div><h3 class="gl-h">Navamsa of <span data-draw="p-name">—</span></h3><p class="gl-note">The ninth-part chart, read for marriage and the deeper bond.</p></div></div>
+          <div class="gl-chart" data-draw="s-d9-a">—</div>
+        </section>
+        <section class="gl-card" id="syn-d9-b">
+          <div class="gl-card-head"><div><h3 class="gl-h">Navamsa of <span data-draw="s-name">—</span></h3><p class="gl-note">The same chart for the second person.</p></div></div>
+          <div class="gl-chart" data-draw="s-d9-b">—</div>
+        </section>
+      </div>
+
+      <div class="gl-grid">
+        <section class="gl-card" id="syn-guna">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Guna Milan (Ashtakoota)</h3>
+            <p class="gl-note">The eight traditional Moon-based factors, worth 36 points in all, scored for <span data-draw="s-groom">—</span> as groom and <span data-draw="s-bride">—</span> as bride.</p>
+          </div></div>
+          <div class="gl-scroll">
+            <table class="gl-table">
+              <thead><tr><th>Koota</th><th data-draw="s-groom">—</th><th data-draw="s-bride">—</th><th class="gl-r">Points</th></tr></thead>
+              <tbody data-draw="s-guna"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="gl-card" id="syn-dosha">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Doshas and Manglik check</h3>
+            <p class="gl-note">The traditional cautions, with the common cancellations noted. These are rules of thumb, not verdicts.</p>
+          </div></div>
+          <ul class="gl-yogas" data-draw="s-dosha"></ul>
+        </section>
+      </div>
+
+      <section class="gl-card" id="syn-tara">
+        <div class="gl-card-head"><div>
+          <h3 class="gl-h">Mutual Tara (Navatara)</h3>
+          <p class="gl-note">Counting from each person's janma nakshatra to the other's stars, in cycles of nine. The two directions often differ, and that difference says who supports whom. The table applies the same count to every planet and the Lagna.</p>
+        </div></div>
+        <dl class="gl-tiles">
+          <div><dt><span data-draw="p-name">—</span> to <span data-draw="s-name">—</span></dt><dd data-draw="s-tara-ab">—</dd></div>
+          <div><dt><span data-draw="s-name">—</span> to <span data-draw="p-name">—</span></dt><dd data-draw="s-tara-ba">—</dd></div>
+        </dl>
+        <div class="gl-scroll">
+          <table class="gl-table">
+            <thead><tr><th>Point</th><th data-draw="s-tara-h1">—</th><th data-draw="s-tara-h2">—</th></tr></thead>
+            <tbody data-draw="s-tara"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="gl-grid">
+        <section class="gl-card" id="syn-links">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">Strongest links between the charts</h3>
+            <p class="gl-note">Where a planet of one chart falls within <span data-draw="t-orb1">—</span> of a point in the other, by conjunction or graha aspect, closest first. Key pairs are the classic bonds: Moon with Moon or Sun, Venus with Mars, and Jupiter or the Lagna with the Moon.</p>
+          </div></div>
+          <div class="gl-scroll">
+            <table class="gl-table">
+              <thead><tr><th>Link</th><th>How</th><th class="gl-r">Orb</th></tr></thead>
+              <tbody data-draw="s-links"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="gl-card" id="syn-overlay">
+          <div class="gl-card-head"><div>
+            <h3 class="gl-h">House overlay</h3>
+            <p class="gl-note">Which of the other person's houses each planet lands in. A planet in someone's 1st, 5th, 7th or 11th house is traditionally felt strongly.</p>
+          </div></div>
+          <div class="gl-scroll">
+            <table class="gl-table">
+              <thead><tr><th>Planet</th><th data-draw="s-ov-a">—</th><th data-draw="s-ov-b">—</th></tr></thead>
+              <tbody data-draw="s-overlay"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <section class="gl-card" id="syn-insights">
+        <div class="gl-card-head"><div>
+          <h3 class="gl-h">Relationship report</h3>
+          <p class="gl-note">A reading of the two charts built from the personal-planet links between them (Moon, Venus, Mars, Sun, Mercury and the Lagna), where each falls in the other's houses (especially the 1st, 5th, 7th and 8th), and the 7th-house, Navamsa and Nadi checks. The bar beside each theme shows its weight.</p>
+        </div></div>
+        <div class="gl-report" data-draw="s-report"></div>
+        <p class="gl-note">The meanings follow how astrologers and many people describing their own relationships commonly read each contact. Schools differ, so treat this as a lens for reflection, not a prediction.</p>
+      </section>
+    </div>
+
+    <details class="gl-foot" id="uc-method">
+      <summary>How this page is calculated</summary>
+      <p>The birth place's coordinates are shown at the top of this page, and the birth time is read in its time zone. Houses are whole-sign. Rahu and Ketu follow the Mean or True choice at the top of the page.</p>
+      <p>Dasha periods use a year of 365.25 days, and some software uses other year lengths, so dates can differ by days or more. Favourable and less favourable use the classical list of good houses counted from the Moon, without vedha exceptions. They are traditional labels, not predictions. Yoni, gana, nadi and the other attributes use the common tables, and schools differ on some of them.</p>
+      <p>The river samples each window in fixed steps, so sign changes on wide spans are approximate. Exact contact dates are refined further. Rahu and Ketu are given 5th, 7th and 9th aspects, as is common, though not all traditions use them.</p>
+      <p>Guna Milan uses the Moon's sign and nakshatra. Its Vashya, Gana and Graha Maitri tables follow onlinejyotish.com, with bride rows and groom columns. The Yoni table is the one widely used in Indian software, since published sources agree only on the same-animal (4) and enemy (0) pairs. Sagittarius and Capricorn are split at 15° for Vashya. Schools differ on some cells, so totals can vary by a point or two between sites.</p>
+      <p>Birth details you add are stored only in this browser's local storage. Clearing your browser data removes them.</p>
+    </details>
+  </section>
+</div>
+</div>
+<script src="dash-shim.js"></script>
+<script src="astronomy.js"></script>
+<script src="engine.js"></script>
+<script src="natal.js"></script>
+<script src="app.js"></script>
+<script src="person.js"></script>
+</body>
+</html>
